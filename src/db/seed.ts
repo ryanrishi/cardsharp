@@ -41,13 +41,16 @@ const categoryMap: Record<string, string> = {
 };
 
 export function seed(db: BetterSQLite3Database<typeof schema>) {
-  if (db.select().from(schema.categories).limit(1).all().length > 0) return;
+  db.transaction(
+    (tx) => {
+      if (tx.select().from(schema.categories).limit(1).all().length > 0) return;
 
-  db.transaction((tx) => {
-    tx.insert(schema.categories).values(categories).run();
-    tx.insert(schema.categoryMap)
-      .values(Object.entries(categoryMap).map(([plaidDetailed, categoryId]) => ({ plaidDetailed, categoryId })))
-      .run();
-    seedCards(tx);
-  });
+      tx.insert(schema.categories).values(categories).run();
+      tx.insert(schema.categoryMap)
+        .values(Object.entries(categoryMap).map(([plaidDetailed, categoryId]) => ({ plaidDetailed, categoryId })))
+        .run();
+      seedCards(tx);
+    },
+    { behavior: "immediate" },
+  );
 }
