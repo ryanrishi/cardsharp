@@ -2,30 +2,24 @@ import OpenAI from "openai";
 import { getDb } from "@/db";
 import { formatAskContext, SYSTEM_PROMPT } from "@/ai/context";
 import { loadAskContext } from "@/ai/load";
+import { parseAskRequest } from "@/ai/request";
 
 const DEFAULT_MODEL = "gpt-5.4-mini";
-const MAX_QUESTION = 500;
 
 export async function POST(request: Request) {
   if (!process.env.OPENAI_API_KEY) return new Response("OPENAI_API_KEY is not set", { status: 503 });
 
-  const body = (await request.json()) as { merchant?: string; amount?: number; category?: string; question?: string };
-  const question = body.question?.trim().slice(0, MAX_QUESTION);
-  const amountCents = Math.round((Number(body.amount) > 0 ? Number(body.amount) : 100) * 100);
-  if (!question) return new Response("question is required", { status: 400 });
+  const parsed = parseAskRequest(await request.json().catch(() => null));
+  if ("error" in parsed) return new Response(parsed.error, { status: 400 });
 
-  const context = await loadAskContext(getDb(), {
-    merchant: body.merchant?.trim() ?? "",
-    amountCents,
-    category: body.category,
-  });
+  const context = await loadAskContext(getDb(), parsed);
 
   let stream;
   try {
     stream = await new OpenAI().responses.create({
       model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
       instructions: SYSTEM_PROMPT,
-      input: `${formatAskContext(context)}\n\nQuestion: ${question}`,
+      input: `${formatAskContext(context)}\n\nQuestion: ${parsed.question}`,
       stream: true,
     });
   } catch (e) {
@@ -38,7 +32,15 @@ export async function POST(request: Request) {
       async start(controller) {
         try {
           for await (const event of stream) {
-            if (event.type === "response.output_text.delta") controller.enqueue(encoder.encode(event.delta));
+            if (event.type === "response.output_text.delta") {
+              controller.enqueue(encoder.encode(event.delta));
+            } else if (event.type === "response.failed") {
+              throw new Error(event.response.error?.message ?? "the response failed");
+            } else if (event.type === "response.incomplete") {
+              throw new Error(`the answer was cut off (${event.response.incomplete_details?.reason ?? "unknown reason"})`);
+            } else if (event.type === "error") {
+              throw new Error(event.message);
+            }
           }
         } catch (e) {
           controller.enqueue(encoder.encode(`\n\n[Error: ${e instanceof Error ? e.message : String(e)}]`));

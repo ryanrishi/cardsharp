@@ -15,7 +15,16 @@ export type AskContext = {
     rules: { categoryId: string; multiplier: number; annualCapCents: number | null; multiplierAfterCap: number | null; notes: string | null; spentThisYearCents: number }[];
   }[];
   ranking: { cardName: string; points: number; valueCents: number; lowValueCents: number; highValueCents: number }[];
-  credits: { cardName: string; name: string; amountCents: number; remainingCents: number; daysLeft: number; notes: string | null }[];
+  credits: {
+    cardName: string;
+    name: string;
+    amountCents: number;
+    remainingCents: number;
+    daysLeft: number;
+    notes: string | null;
+    merchantPattern: string | null;
+    appliesToThisMerchant: boolean;
+  }[];
   pastPurchases: { date: string; amountCents: number; cardName: string | null; categoryId: string }[];
 };
 
@@ -61,7 +70,14 @@ export function formatAskContext(c: AskContext): string {
   lines.push("", "Unused credits this period:");
   if (c.credits.length === 0) lines.push("- none");
   for (const cr of c.credits) {
-    lines.push(`- ${cr.cardName}: ${cr.name}, ${dollars(cr.remainingCents)} of ${dollars(cr.amountCents)} left, ${cr.daysLeft} days left${cr.notes ? ` (${cr.notes})` : ""}`);
+    const scope = cr.appliesToThisMerchant
+      ? "; APPLIES to this merchant"
+      : cr.merchantPattern
+        ? `; only at merchants matching /${cr.merchantPattern}/i${c.merchant ? ", not this one" : ""}`
+        : "; merchant eligibility not tracked, see notes";
+    lines.push(
+      `- ${cr.cardName}: ${cr.name}, ${dollars(cr.remainingCents)} of ${dollars(cr.amountCents)} left, ${cr.daysLeft} days left${scope}${cr.notes ? ` (${cr.notes})` : ""}`,
+    );
   }
 
   if (c.pastPurchases.length > 0) {

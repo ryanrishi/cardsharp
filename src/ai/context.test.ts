@@ -41,6 +41,30 @@ describe("formatAskContext", () => {
     expect(text).toContain("- 2026-11-30: $65.12 on Amex Gold, categorized US supermarkets");
   });
 
+  it("marks which credits apply to this merchant", () => {
+    const credit = { cardName: "Amex Gold", amountCents: 1_000, remainingCents: 1_000, daysLeft: 25, notes: null };
+    const text = formatAskContext({
+      ...base,
+      credits: [
+        { ...credit, name: "Dining credit", merchantPattern: "five guys|grubhub", appliesToThisMerchant: false },
+        { ...credit, name: "Dunkin' credit", merchantPattern: "dunkin", appliesToThisMerchant: true },
+        { ...credit, name: "Uber Cash", merchantPattern: null, appliesToThisMerchant: false },
+      ],
+    });
+    expect(text).toContain("Dining credit, $10.00 of $10.00 left, 25 days left; only at merchants matching /five guys|grubhub/i, not this one");
+    expect(text).toContain("Dunkin' credit, $10.00 of $10.00 left, 25 days left; APPLIES to this merchant");
+    expect(text).toContain("Uber Cash, $10.00 of $10.00 left, 25 days left; merchant eligibility not tracked, see notes");
+  });
+
+  it("does not claim a mismatch when no merchant is given", () => {
+    const text = formatAskContext({
+      ...base,
+      merchant: "",
+      credits: [{ cardName: "Amex Gold", name: "Dunkin' credit", amountCents: 700, remainingCents: 700, daysLeft: 25, notes: null, merchantPattern: "dunkin", appliesToThisMerchant: false }],
+    });
+    expect(text).toContain("Dunkin' credit, $7.00 of $7.00 left, 25 days left; only at merchants matching /dunkin/i\n");
+  });
+
   it("says when the category and merchant are unknown", () => {
     const text = formatAskContext({ ...base, merchant: "", category: null, ranking: [], pastPurchases: [] });
     expect(text).toContain("Purchase: (no merchant given), $80.00");

@@ -65,7 +65,6 @@ export async function loadLookup(db: Db, { merchant, amountCents, category }: Lo
   const applicableCredits = merchant
     ? creditStatuses.filter(
         (c) =>
-          c.credit.detection === "merchant_spend" &&
           c.credit.matchPattern &&
           c.status.remainingCents > 0 &&
           matchesCredit(c.credit.matchPattern, { name: merchant, merchantName: null }),

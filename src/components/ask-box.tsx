@@ -43,6 +43,7 @@ export function AskBox({ merchant, amount, category }: { merchant: string; amoun
     <section className="flex flex-col gap-2 rounded-lg border p-4">
       <h2 className="font-semibold">Ask AI</h2>
       <textarea
+        aria-label="Question for AI"
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
         rows={2}
