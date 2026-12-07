@@ -62,7 +62,7 @@ export const earnRules = sqliteTable(
 );
 
 export const creditPeriods = ["monthly", "semiannual", "annual", "cardmember_year"] as const;
-export const creditDetections = ["statement_credit", "merchant_spend", "manual"] as const;
+export const creditDetections = ["merchant_spend", "manual"] as const;
 
 export const credits = sqliteTable("credits", {
   id: integer().primaryKey({ autoIncrement: true }),
@@ -79,6 +79,19 @@ export const credits = sqliteTable("credits", {
   sourceUrl: text(),
   verifiedOn: text(),
 });
+
+export const creditUsage = sqliteTable(
+  "credit_usage",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    creditId: integer()
+      .notNull()
+      .references(() => credits.id, { onDelete: "cascade" }),
+    periodStart: text().notNull(),
+    amountCents: integer().notNull(),
+  },
+  (t) => [uniqueIndex("credit_usage_credit_period").on(t.creditId, t.periodStart)],
+);
 
 export const categoryMap = sqliteTable("category_map", {
   plaidDetailed: text().primaryKey(),
@@ -155,8 +168,13 @@ export const earnRulesRelations = relations(earnRules, ({ one }) => ({
   category: one(categories, { fields: [earnRules.categoryId], references: [categories.id] }),
 }));
 
-export const creditsRelations = relations(credits, ({ one }) => ({
+export const creditsRelations = relations(credits, ({ one, many }) => ({
   card: one(cards, { fields: [credits.cardId], references: [cards.id] }),
+  usage: many(creditUsage),
+}));
+
+export const creditUsageRelations = relations(creditUsage, ({ one }) => ({
+  credit: one(credits, { fields: [creditUsage.creditId], references: [credits.id] }),
 }));
 
 export const plaidItemsRelations = relations(plaidItems, ({ many }) => ({

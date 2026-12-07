@@ -25,9 +25,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <nav className="flex gap-4 border-b px-4 py-3 text-sm sm:px-8">
+        <nav className="flex gap-4 overflow-x-auto whitespace-nowrap border-b px-4 py-3 text-sm sm:px-8">
           <Link href="/" className="font-semibold">cardsharp</Link>
           <Link href="/transactions">Transactions</Link>
+          <Link href="/credits">Credits</Link>
+          <Link href="/lookup">Which card?</Link>
           <Link href="/accounts">Accounts</Link>
         </nav>
         {children}
