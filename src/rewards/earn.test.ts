@@ -4,6 +4,7 @@ import { earn, missedValueCents, rankCards, type RewardCard } from "./earn";
 const reserve: RewardCard = {
   id: 1,
   name: "Reserve",
+  active: true,
   baseMultiplier: 1,
   centsPerPoint: { low: 1, high: 2 },
   rules: [
@@ -15,6 +16,7 @@ const reserve: RewardCard = {
 const gold: RewardCard = {
   id: 2,
   name: "Gold",
+  active: true,
   baseMultiplier: 1,
   centsPerPoint: { low: 1.2, high: 1.2 },
   rules: [

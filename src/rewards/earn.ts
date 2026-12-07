@@ -10,6 +10,7 @@ export type CentsPerPoint = { low: number; high: number };
 export type RewardCard = {
   id: number;
   name: string;
+  active: boolean;
   baseMultiplier: number;
   centsPerPoint: CentsPerPoint;
   rules: EarnRule[];

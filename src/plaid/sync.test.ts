@@ -98,4 +98,41 @@ describe("syncItem", () => {
     expect(calls).toEqual([undefined, "c1", undefined]);
     expect(db.select().from(transactions).all()).toHaveLength(1);
   });
+
+  it("carries a category override from a pending purchase to the posted one", async () => {
+    await syncItem(db, fakeClient([{ added: [txn("p1", "acc-credit", 4.5, { pending: true })], next_cursor: "c1" }]).client, "item");
+    db.update(transactions).set({ overrideCategoryId: "dining" }).where(eq(transactions.id, "p1")).run();
+
+    await syncItem(
+      db,
+      fakeClient([
+        {
+          added: [txn("t1", "acc-credit", 4.5, { pending_transaction_id: "p1" })],
+          removed: [{ transaction_id: "p1" } as Plaid.RemovedTransaction],
+          next_cursor: "c2",
+        },
+      ]).client,
+      "item",
+    );
+
+    expect(db.select().from(transactions).all()).toMatchObject([{ id: "t1", pending: false, overrideCategoryId: "dining" }]);
+  });
+
+  it("runs syncs of the same item one at a time", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const client = {
+      transactions: {
+        sync: async () => {
+          maxActive = Math.max(maxActive, ++active);
+          await new Promise((r) => setTimeout(r, 5));
+          active--;
+          return { added: [], modified: [], removed: [], accounts: [], next_cursor: "c", has_more: false };
+        },
+      },
+    } as unknown as PlaidClient;
+
+    await Promise.all([syncItem(db, client, "item"), syncItem(db, client, "item")]);
+    expect(maxActive).toBe(1);
+  });
 });

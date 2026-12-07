@@ -5,6 +5,7 @@ import type { RewardCard } from "./earn";
 const flat: RewardCard = {
   id: 1,
   name: "Flat",
+  active: true,
   baseMultiplier: 2,
   centsPerPoint: { low: 1, high: 1 },
   rules: [],
@@ -13,6 +14,7 @@ const flat: RewardCard = {
 const capped: RewardCard = {
   id: 2,
   name: "Capped",
+  active: true,
   baseMultiplier: 1,
   centsPerPoint: { low: 1, high: 1 },
   rules: [{ categoryId: "groceries", multiplier: 4, annualCapCents: 10_000, multiplierAfterCap: 1 }],
@@ -47,5 +49,15 @@ describe("audit", () => {
 
   it("skips transactions on accounts without a card", () => {
     expect(audit([tx("a", "2026-01-05", 99)], [flat, capped])).toEqual([]);
+  });
+
+  it("counts purchases on an inactive card but never recommends it", () => {
+    const retired = { ...capped, active: false };
+    const [onRetired] = audit([tx("a", "2026-01-05", retired.id)], [flat, retired]);
+    expect(onRetired.missedCents).toBe(0);
+    expect(onRetired.best.card.name).toBe("Capped");
+
+    const [onFlat] = audit([tx("b", "2026-01-05", flat.id)], [flat, retired]);
+    expect(onFlat.missedCents).toBe(0);
   });
 });

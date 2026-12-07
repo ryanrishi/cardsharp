@@ -47,7 +47,15 @@ async function fetchChanges(client: PlaidClient, accessToken: string, cursor: st
   return { ...changes, cursor };
 }
 
-export async function syncItem(db: Db, client: PlaidClient, itemId: string) {
+const itemLocks = new Map<string, Promise<unknown>>();
+
+export function syncItem(db: Db, client: PlaidClient, itemId: string) {
+  const run = (itemLocks.get(itemId) ?? Promise.resolve()).then(() => syncItemUnlocked(db, client, itemId));
+  itemLocks.set(itemId, run.catch(() => undefined));
+  return run;
+}
+
+async function syncItemUnlocked(db: Db, client: PlaidClient, itemId: string) {
   const item = db.select().from(plaidItems).where(eq(plaidItems.id, itemId)).get();
   if (!item) throw new Error(`Unknown Plaid item ${itemId}`);
   const accessToken = decrypt(item.accessTokenEnc);
@@ -63,7 +71,13 @@ export async function syncItem(db: Db, client: PlaidClient, itemId: string) {
         for (const t of [...changes.added, ...changes.modified]) {
           if (!known.has(t.account_id)) continue;
           const { id, ...rest } = toRow(t);
-          tx.insert(transactions).values({ id, ...rest }).onConflictDoUpdate({ target: transactions.id, set: rest }).run();
+          const fromPending = t.pending_transaction_id
+            ? tx.select({ overrideCategoryId: transactions.overrideCategoryId }).from(transactions).where(eq(transactions.id, t.pending_transaction_id)).get()
+            : undefined;
+          tx.insert(transactions)
+            .values({ id, ...rest, overrideCategoryId: fromPending?.overrideCategoryId ?? null })
+            .onConflictDoUpdate({ target: transactions.id, set: rest })
+            .run();
         }
         for (const id of changes.removed) tx.delete(transactions).where(eq(transactions.id, id)).run();
         tx.update(plaidItems)

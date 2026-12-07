@@ -23,7 +23,7 @@ function currentMonth(): string {
 
 async function Audit({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { month: param } = await searchParams;
-  const month = param && /^\d{4}-\d{2}$/.test(param) ? param : currentMonth();
+  const month = param && /^\d{4}-(0[1-9]|1[0-2])$/.test(param) ? param : currentMonth();
   const nextMonth = shiftMonth(month, 1);
 
   const db = getDb();

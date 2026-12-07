@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
 import { merchantOverrides, plaidAccounts, plaidItems, transactions } from "@/db/schema";
-import { encrypt, decrypt } from "@/lib/crypto";
+import { decrypt, encrypt, encryptionKey } from "@/lib/crypto";
 import { plaid } from "./client";
 import { syncAllOnce, syncItem, upsertCreditAccounts } from "./sync";
 
@@ -23,6 +23,7 @@ export async function createLinkToken(itemId?: string): Promise<string> {
     return res.link_token;
   }
 
+  encryptionKey();
   const res = await plaid().link.createToken({
     ...base,
     products: ["transactions"],
@@ -36,12 +37,10 @@ export async function linkItem(publicToken: string, institutionName: string) {
   const db = getDb();
   const client = plaid();
   const { access_token, item_id } = await client.item.exchangePublicToken({ public_token: publicToken });
-  const { accounts } = await client.accounts.get({ access_token });
+  db.insert(plaidItems).values({ id: item_id, institutionName, accessTokenEnc: encrypt(access_token) }).run();
 
-  db.transaction((tx) => {
-    tx.insert(plaidItems).values({ id: item_id, institutionName, accessTokenEnc: encrypt(access_token) }).run();
-    upsertCreditAccounts(tx, item_id, accounts);
-  });
+  const accounts = await client.accounts.get({ access_token }).then((r) => r.accounts, () => []);
+  upsertCreditAccounts(db, item_id, accounts);
 
   await syncItem(db, client, item_id).catch(() => undefined);
   refresh();
