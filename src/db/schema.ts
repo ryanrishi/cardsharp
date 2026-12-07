@@ -1,0 +1,113 @@
+import { relations, sql } from "drizzle-orm";
+import { integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+
+export const programs = sqliteTable("programs", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull().unique(),
+});
+
+export const redemptions = sqliteTable(
+  "redemptions",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    programId: integer()
+      .notNull()
+      .references(() => programs.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    lowCentsPerPoint: real().notNull(),
+    highCentsPerPoint: real().notNull(),
+    isDefault: integer({ mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [uniqueIndex("redemptions_one_default").on(t.programId).where(sql`${t.isDefault} = 1`)],
+);
+
+export const cards = sqliteTable("cards", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull().unique(),
+  issuer: text().notNull(),
+  programId: integer()
+    .notNull()
+    .references(() => programs.id),
+  annualFeeCents: integer().notNull(),
+  baseMultiplier: real().notNull(),
+  anniversaryMonth: integer(),
+  plaidAccountId: text().unique(),
+  active: integer({ mode: "boolean" }).notNull().default(true),
+  sourceUrl: text(),
+  verifiedOn: text(),
+});
+
+export const categories = sqliteTable("categories", {
+  id: text().primaryKey(),
+  label: text().notNull(),
+});
+
+export const earnRules = sqliteTable(
+  "earn_rules",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    cardId: integer()
+      .notNull()
+      .references(() => cards.id, { onDelete: "cascade" }),
+    categoryId: text()
+      .notNull()
+      .references(() => categories.id),
+    multiplier: real().notNull(),
+    annualCapCents: integer(),
+    multiplierAfterCap: real(),
+    notes: text(),
+    sourceUrl: text(),
+    verifiedOn: text(),
+  },
+  (t) => [uniqueIndex("earn_rules_card_category").on(t.cardId, t.categoryId)],
+);
+
+export const creditPeriods = ["monthly", "semiannual", "annual", "cardmember_year"] as const;
+export const creditDetections = ["statement_credit", "merchant_spend", "manual"] as const;
+
+export const credits = sqliteTable("credits", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  cardId: integer()
+    .notNull()
+    .references(() => cards.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  amountCents: integer().notNull(),
+  period: text({ enum: creditPeriods }).notNull(),
+  detection: text({ enum: creditDetections }).notNull(),
+  matchPattern: text(),
+  endsOn: text(),
+  notes: text(),
+  sourceUrl: text(),
+  verifiedOn: text(),
+});
+
+export const categoryMap = sqliteTable("category_map", {
+  plaidDetailed: text().primaryKey(),
+  categoryId: text()
+    .notNull()
+    .references(() => categories.id),
+});
+
+export const programsRelations = relations(programs, ({ many }) => ({
+  cards: many(cards),
+  redemptions: many(redemptions),
+}));
+
+export const redemptionsRelations = relations(redemptions, ({ one }) => ({
+  program: one(programs, { fields: [redemptions.programId], references: [programs.id] }),
+}));
+
+export const cardsRelations = relations(cards, ({ one, many }) => ({
+  program: one(programs, { fields: [cards.programId], references: [programs.id] }),
+  earnRules: many(earnRules),
+  credits: many(credits),
+}));
+
+export const earnRulesRelations = relations(earnRules, ({ one }) => ({
+  card: one(cards, { fields: [earnRules.cardId], references: [cards.id] }),
+  category: one(categories, { fields: [earnRules.categoryId], references: [categories.id] }),
+}));
+
+export const creditsRelations = relations(credits, ({ one }) => ({
+  card: one(cards, { fields: [credits.cardId], references: [cards.id] }),
+}));
