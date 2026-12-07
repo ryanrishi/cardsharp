@@ -15,6 +15,13 @@
       "when": 1796603124542,
       "tag": "0001_plaid",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796604116786,
+      "tag": "0002_credit_usage",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,6 @@
 import type { Db } from "@/db";
+import { resolveCategory, type Categorizable } from "./category";
+import { creditStatus, periodFor } from "./credits";
 import type { RewardCard } from "./earn";
 
 export async function loadRewardCards(db: Db): Promise<RewardCard[]> {
@@ -18,4 +20,42 @@ export async function loadRewardCards(db: Db): Promise<RewardCard[]> {
       rules: c.earnRules,
     };
   });
+}
+
+export async function loadCreditStatuses(db: Db, today: string) {
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const cards = await db.query.cards.findMany({
+    where: (c, { eq }) => eq(c.active, true),
+    with: {
+      credits: { with: { usage: true } },
+      plaidAccounts: {
+        with: { transactions: { where: (t, { gte }) => gte(t.date, yearAgo) } },
+      },
+    },
+    orderBy: (c, { asc }) => asc(c.name),
+  });
+
+  return cards.flatMap((card) => {
+    const purchases = card.plaidAccounts.flatMap((a) => a.transactions);
+    return card.credits
+      .filter((credit) => credit.endsOn == null || credit.endsOn >= today)
+      .map((credit) => {
+        const { start } = periodFor(credit.period, today, card.anniversaryMonth);
+        const manualCents = credit.usage.find((u) => u.periodStart === start)?.amountCents ?? 0;
+        return {
+          card,
+          credit,
+          manualCents,
+          needsAnniversaryMonth: credit.period === "cardmember_year" && card.anniversaryMonth == null,
+          status: creditStatus(credit, today, card.anniversaryMonth, purchases, manualCents),
+        };
+      });
+  });
+}
+
+export async function loadCategorizer(db: Db) {
+  const [overrides, map] = await Promise.all([db.query.merchantOverrides.findMany(), db.query.categoryMap.findMany()]);
+  const merchantOverrides = new Map(overrides.map((o) => [o.merchantKey, o.categoryId]));
+  const categoryMap = new Map(map.map((c) => [c.plaidDetailed, c.categoryId]));
+  return (t: Categorizable) => resolveCategory(t, merchantOverrides, categoryMap);
 }

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { and, asc, gte, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { categories, transactions } from "@/db/schema";
 import { audit } from "@/rewards/audit";
-import { isPurchase, merchantKey, resolveCategory } from "@/rewards/category";
-import { loadRewardCards } from "@/rewards/load";
+import { isPurchase, merchantKey } from "@/rewards/category";
+import { loadCategorizer, loadRewardCards } from "@/rewards/load";
+import { localToday } from "@/lib/dates";
 import { dollars } from "@/lib/format";
 import { CategoryPicker } from "@/components/category-picker";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,21 +19,20 @@ function shiftMonth(month: string, delta: number): string {
 }
 
 function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return localToday().slice(0, 7);
 }
 
 async function Audit({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  await connection();
   const { month: param } = await searchParams;
   const month = param && /^\d{4}-(0[1-9]|1[0-2])$/.test(param) ? param : currentMonth();
   const nextMonth = shiftMonth(month, 1);
 
   const db = getDb();
-  const [cards, allCategories, merchantOverrides, categoryMap, accounts, rows] = await Promise.all([
+  const [cards, allCategories, categorize, accounts, rows] = await Promise.all([
     loadRewardCards(db),
     db.select().from(categories).orderBy(asc(categories.label)).all(),
-    db.query.merchantOverrides.findMany(),
-    db.query.categoryMap.findMany(),
+    loadCategorizer(db),
     db.query.plaidAccounts.findMany(),
     db
       .select()
@@ -41,15 +42,13 @@ async function Audit({ searchParams }: { searchParams: Promise<{ month?: string 
       .all(),
   ]);
 
-  const overrides = new Map(merchantOverrides.map((o) => [o.merchantKey, o.categoryId]));
-  const map = new Map(categoryMap.map((c) => [c.plaidDetailed, c.categoryId]));
   const cardByAccount = new Map(accounts.map((a) => [a.id, a.cardId]));
   const byId = new Map(rows.map((t) => [t.id, t]));
 
   const audited = audit(
     rows.flatMap((t) => {
       const cardId = cardByAccount.get(t.accountId);
-      return cardId == null || !isPurchase(t) ? [] : [{ id: t.id, date: t.date, amountCents: t.amountCents, cardId, categoryId: resolveCategory(t, overrides, map) }];
+      return cardId == null || !isPurchase(t) ? [] : [{ id: t.id, date: t.date, amountCents: t.amountCents, cardId, categoryId: categorize(t) }];
     }),
     cards,
   );
