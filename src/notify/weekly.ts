@@ -13,9 +13,8 @@ const EXPIRING_DAYS = 14;
 export async function sendWeeklyDigest(db: Db, { always = false } = {}): Promise<boolean> {
   const today = localToday();
   const weekAgo = new Date(Date.parse(today) - 7 * DAY_MS).toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.parse(today) + DAY_MS).toISOString().slice(0, 10);
 
-  const [{ audited, transactionsById }, credits] = await Promise.all([loadAudit(db, weekAgo, tomorrow), loadCreditStatuses(db, today)]);
+  const [{ audited, transactionsById }, credits] = await Promise.all([loadAudit(db, weekAgo, today), loadCreditStatuses(db, today)]);
 
   const message = formatDigest({
     misses: audited

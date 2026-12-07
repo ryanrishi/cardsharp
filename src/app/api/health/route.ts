@@ -1,9 +1,9 @@
-import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
+import { categories } from "@/db/schema";
 
 export async function GET() {
   await connection();
-  getDb().get(sql`select 1`);
+  getDb().select().from(categories).limit(1).all();
   return Response.json({ ok: true });
 }
