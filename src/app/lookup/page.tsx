@@ -1,14 +1,11 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { asc, desc, eq, gte, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { categories, plaidAccounts, transactions } from "@/db/schema";
-import { localToday } from "@/lib/dates";
+import { transactions } from "@/db/schema";
 import { dollars } from "@/lib/format";
-import { isPurchase, merchantKey } from "@/rewards/category";
-import { matchesCredit } from "@/rewards/credits";
-import { rankCards } from "@/rewards/earn";
-import { loadCategorizer, loadCreditStatuses, loadRewardCards } from "@/rewards/load";
+import { loadLookup } from "@/rewards/lookup";
+import { AskBox } from "@/components/ask-box";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
@@ -19,64 +16,15 @@ async function Lookup({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const merchant = params.merchant?.trim() ?? "";
   const amountCents = Math.round((Number(params.amount) > 0 ? Number(params.amount) : 100) * 100);
-  const today = localToday();
-
   const db = getDb();
-  const [cards, allCategories, categorize, merchants, creditStatuses] = await Promise.all([
-    loadRewardCards(db),
-    db.select().from(categories).orderBy(asc(categories.label)).all(),
-    loadCategorizer(db),
+  const [{ categoryId, categorySource, categoryLabel, allCategories, ranked, capUsage, applicableCredits }, merchants] = await Promise.all([
+    loadLookup(db, { merchant, amountCents, category: params.category }),
     db
       .selectDistinct({ name: sql<string>`coalesce(${transactions.merchantName}, ${transactions.name})` })
       .from(transactions)
       .orderBy(sql`1`)
       .all(),
-    loadCreditStatuses(db, today),
   ]);
-
-  let categoryId = params.category && params.category !== "auto" ? params.category : undefined;
-  let categorySource = "chosen";
-  if (!categoryId && merchant) {
-    const key = merchantKey({ name: merchant, merchantName: null });
-    const last = db
-      .select()
-      .from(transactions)
-      .orderBy(desc(transactions.date))
-      .all()
-      .find((t) => isPurchase(t) && (merchantKey(t) === key || merchantKey({ name: t.name, merchantName: null }) === key));
-    categoryId = categorize({
-      name: last?.name ?? merchant,
-      merchantName: last?.merchantName ?? merchant,
-      plaidCategory: last?.plaidCategory ?? null,
-      overrideCategoryId: null,
-    });
-    categorySource = last ? "from your past purchases" : "unknown merchant; pick a category";
-  }
-
-  const yearSpend = new Map<string, number>();
-  if (categoryId) {
-    const rows = db
-      .select({ t: transactions, cardId: plaidAccounts.cardId })
-      .from(transactions)
-      .innerJoin(plaidAccounts, eq(transactions.accountId, plaidAccounts.id))
-      .where(gte(transactions.date, `${today.slice(0, 4)}-01-01`))
-      .all();
-    for (const { t, cardId } of rows) {
-      if (cardId == null || !isPurchase(t)) continue;
-      const key = `${cardId}|${categorize(t)}`;
-      yearSpend.set(key, (yearSpend.get(key) ?? 0) + t.amountCents);
-    }
-  }
-  const capUsage = (cardId: number, category: string) => yearSpend.get(`${cardId}|${category}`) ?? 0;
-
-  const ranked = categoryId ? rankCards(cards.filter((c) => c.active), categoryId, amountCents, capUsage) : [];
-  const applicableCredits = merchant
-    ? creditStatuses.filter(
-        (c) => c.credit.detection === "merchant_spend" && c.credit.matchPattern && c.status.remainingCents > 0 &&
-          matchesCredit(c.credit.matchPattern, { name: merchant, merchantName: null }),
-      )
-    : [];
-  const categoryLabel = allCategories.find((c) => c.id === categoryId)?.label;
 
   return (
     <div className="flex flex-col gap-6">
@@ -173,6 +121,14 @@ async function Lookup({ searchParams }: { searchParams: Promise<Params> }) {
         </section>
       )}
 
+      {(merchant || categoryId) && (
+        <AskBox
+          key={`${merchant}|${amountCents}|${params.category ?? ""}`}
+          merchant={merchant}
+          amount={amountCents / 100}
+          category={params.category}
+        />
+      )}
     </div>
   );
 }

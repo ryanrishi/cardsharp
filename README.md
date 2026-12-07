@@ -27,6 +27,10 @@ On the Plaid Trial plan, every new link uses one of 10 slots and removing a link
 
 With `PUSHOVER_TOKEN` and `PUSHOVER_USER` set, a Pushover digest goes out on Sundays at 9:00 (`TZ`): missed value in the last 7 days, credits that expire in 14 days or less, and banks to reconnect. A bank that stops syncing sends an alert right away. Settings has "Send digest now".
 
+## Ask AI
+
+With `OPENAI_API_KEY` set, the "Which card?" page has an ask box. It sends your card rules and point values, this year's spend per card and category, unused credits, and past purchases at the merchant to OpenAI (`OPENAI_MODEL`, default `gpt-5.4-mini`) and streams the answer.
+
 ## Deploy
 
 `main` builds `ghcr.io/ryanrishi/cardsharp:sha-<commit>` (linux/amd64). Run one replica with a persistent volume at `/data`; `GET /api/health` is the probe.
