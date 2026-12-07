@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { getDb } from "@/db";
 import { cards, creditDetections, creditPeriods, credits, creditUsage, earnRules, merchantOverrides, programs, redemptions } from "@/db/schema";
 import { localToday } from "@/lib/dates";
+import { sendWeeklyDigest } from "@/notify/weekly";
 import { cents, num, oneOf, optCents, optDate, optMonth, optNum, optPattern, optText, text } from "./form";
 
 function attempt(write: () => void): string | null {
@@ -173,4 +174,13 @@ export async function deleteMerchantOverride(merchantKey: string): Promise<strin
   return attempt(() => {
     getDb().delete(merchantOverrides).where(eq(merchantOverrides.merchantKey, merchantKey)).run();
   });
+}
+
+export async function sendDigestNow(): Promise<string | null> {
+  try {
+    await sendWeeklyDigest(getDb(), { always: true });
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
 }

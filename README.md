@@ -23,6 +23,14 @@ Link banks on the Accounts page, then map each credit card account to a card. Tr
 
 On the Plaid Trial plan, every new link uses one of 10 slots and removing a link does not free it. Use Reconnect (Link update mode) for a bank that is already linked.
 
+## Notifications
+
+With `PUSHOVER_TOKEN` and `PUSHOVER_USER` set, a Pushover digest goes out on Sundays at 9:00 (`TZ`): missed value in the last 7 days, credits that expire in 14 days or less, and banks to reconnect. A bank that stops syncing sends an alert right away. Settings has "Send digest now".
+
+## Deploy
+
+`main` builds `ghcr.io/ryanrishi/cardsharp:sha-<commit>` (linux/amd64). Run one replica with a persistent volume at `/data`; `GET /api/health` is the probe.
+
 ## Card data
 
 Seeded earn rates and credits come from the issuer pages and carry `sourceUrl` and `verifiedOn`. Issuers change terms; check those fields before you trust a rule.
