@@ -5,7 +5,7 @@ Self-hosted credit card rewards optimizer. It reads credit card transactions fro
 ## Development
 
 ```bash
-cp .env.example .env.local
+cp .env.example .env.local   # add Plaid keys; APP_ENCRYPTION_KEY from `openssl rand -base64 32`
 npm install
 npm run dev
 ```
@@ -16,6 +16,12 @@ The SQLite database is created and seeded at `DATA_DIR/app.db` (default `./data`
 npm test
 npm run db:generate   # after a change to src/db/schema.ts
 ```
+
+## Plaid
+
+Link banks on the Accounts page, then map each credit card account to a card. Transactions sync every 6 hours and on "Sync now". Plaid access tokens are stored encrypted with `APP_ENCRYPTION_KEY`.
+
+On the Plaid Trial plan, every new link uses one of 10 slots and removing a link does not free it. Use Reconnect (Link update mode) for a bank that is already linked.
 
 ## Card data
 
