@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { asc, desc, eq, gte, or, sql } from "drizzle-orm";
+import { asc, desc, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { categories, plaidAccounts, transactions } from "@/db/schema";
 import { localToday } from "@/lib/dates";
@@ -41,11 +41,15 @@ async function Lookup({ searchParams }: { searchParams: Promise<Params> }) {
     const last = db
       .select()
       .from(transactions)
-      .where(or(eq(sql`lower(${transactions.merchantName})`, key), eq(sql`lower(${transactions.name})`, key)))
       .orderBy(desc(transactions.date))
-      .limit(1)
-      .get();
-    categoryId = categorize(last ?? { name: merchant, merchantName: merchant, plaidCategory: null, overrideCategoryId: null });
+      .all()
+      .find((t) => isPurchase(t) && (merchantKey(t) === key || merchantKey({ name: t.name, merchantName: null }) === key));
+    categoryId = categorize({
+      name: last?.name ?? merchant,
+      merchantName: last?.merchantName ?? merchant,
+      plaidCategory: last?.plaidCategory ?? null,
+      overrideCategoryId: null,
+    });
     categorySource = last ? "from your past purchases" : "unknown merchant; pick a category";
   }
 
@@ -154,7 +158,9 @@ async function Lookup({ searchParams }: { searchParams: Promise<Params> }) {
                     <span className="ml-auto font-medium">{dollars(e.valueCents)}</span>
                   </div>
                   <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                    <span>{rule?.multiplier ?? e.card.baseMultiplier}x · {Math.round(e.points).toLocaleString()} pts</span>
+                    <span>
+                      {+(e.points / (amountCents / 100)).toFixed(2)}x · {Math.round(e.points).toLocaleString()} pts
+                    </span>
                     <span>
                       {dollars(e.lowValueCents)}–{dollars(e.highValueCents)}
                     </span>

@@ -35,7 +35,14 @@ describe("matchesCredit", () => {
 
 describe("creditStatus", () => {
   const dunkin: CreditDefinition = { id: 1, amountCents: 700, period: "monthly", detection: "merchant_spend", matchPattern: "dunkin" };
-  const purchase = (id: string, date: string, amountCents: number, name = "DUNKIN #1") => ({ id, date, amountCents, name, merchantName: null });
+  const purchase = (id: string, date: string, amountCents: number, name = "DUNKIN #1", pending = false) => ({
+    id,
+    date,
+    amountCents,
+    name,
+    merchantName: null,
+    pending,
+  });
 
   it("adds matching purchases in the current period, up to the credit amount", () => {
     const s = creditStatus(
@@ -49,6 +56,10 @@ describe("creditStatus", () => {
     expect(s.usedCents).toBe(700);
     expect(s.remainingCents).toBe(0);
     expect(s.daysLeft).toBe(26);
+  });
+
+  it("does not count pending authorizations", () => {
+    expect(creditStatus(dunkin, "2026-12-06", null, [purchase("a", "2026-12-05", 450, "DUNKIN #1", true)], 0).usedCents).toBe(0);
   });
 
   it("ignores refunds", () => {

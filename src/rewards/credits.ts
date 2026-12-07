@@ -14,6 +14,7 @@ export type Purchase = {
   amountCents: number;
   name: string;
   merchantName: string | null;
+  pending: boolean;
 };
 
 export type CreditStatus = {
@@ -55,7 +56,7 @@ export function matchesCredit(pattern: string, p: Pick<Purchase, "name" | "merch
 
 const DAY_MS = 86_400_000;
 
-/** `purchases` are the purchases on the credit's card; `manualCents` is what the owner marked as used for this period. */
+/** `purchases` are the purchases on the credit's card; pending ones do not count until they post. `manualCents` is what the owner marked as used for this period. */
 export function creditStatus(
   credit: CreditDefinition,
   today: string,
@@ -66,7 +67,7 @@ export function creditStatus(
   const { start, end } = periodFor(credit.period, today, anniversaryMonth);
   const matches =
     credit.detection === "merchant_spend" && credit.matchPattern
-      ? purchases.filter((p) => p.date >= start && p.date < end && p.amountCents > 0 && matchesCredit(credit.matchPattern!, p))
+      ? purchases.filter((p) => !p.pending && p.date >= start && p.date < end && p.amountCents > 0 && matchesCredit(credit.matchPattern!, p))
       : [];
   const detected = matches.reduce((sum, p) => sum + p.amountCents, 0);
   const usedCents = Math.min(credit.amountCents, detected + manualCents);
