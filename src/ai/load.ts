@@ -45,6 +45,8 @@ export async function loadAskContext(db: Db, input: LookupInput): Promise<AskCon
         remainingCents: c.status.remainingCents,
         daysLeft: c.status.daysLeft,
         notes: c.credit.notes,
+        merchantPattern: c.credit.matchPattern,
+        appliesToThisMerchant: lookup.applicableCredits.some((a) => a.credit.id === c.credit.id),
       })),
     pastPurchases: lookup.pastPurchases,
   };
