@@ -247,6 +247,16 @@ async function Settings() {
       </section>
 
       <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Weekly digest</h2>
+        <p className="text-sm text-muted-foreground">
+          Sent through Pushover on Sundays at 9:00: missed value in the last 7 days, credits that expire in 14 days or less, and banks to reconnect.
+        </p>
+        <ActionForm action={actions.sendDigestNow} successMessage="Sent." className="items-start">
+          <Save>Send digest now</Save>
+        </ActionForm>
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Merchant categories</h2>
         <p className="text-sm text-muted-foreground">Set from the Transactions page with &quot;All from merchant&quot;.</p>
         {overrides.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}

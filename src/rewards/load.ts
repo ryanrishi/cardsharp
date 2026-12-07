@@ -1,5 +1,8 @@
+import { and, asc, gte, lt } from "drizzle-orm";
 import type { Db } from "@/db";
-import { resolveCategory, type Categorizable } from "./category";
+import { transactions } from "@/db/schema";
+import { audit } from "./audit";
+import { isPurchase, resolveCategory, type Categorizable } from "./category";
 import { creditStatus, periodFor } from "./credits";
 import type { RewardCard } from "./earn";
 
@@ -58,4 +61,29 @@ export async function loadCategorizer(db: Db) {
   const merchantOverrides = new Map(overrides.map((o) => [o.merchantKey, o.categoryId]));
   const categoryMap = new Map(map.map((c) => [c.plaidDetailed, c.categoryId]));
   return (t: Categorizable) => resolveCategory(t, merchantOverrides, categoryMap);
+}
+
+/** Audits purchases from January 1 of `from`'s year (so annual caps fill correctly) up to, not including, `to`. */
+export async function loadAudit(db: Db, from: string, to: string) {
+  const [cards, categorize, accounts, rows] = await Promise.all([
+    loadRewardCards(db),
+    loadCategorizer(db),
+    db.query.plaidAccounts.findMany(),
+    db
+      .select()
+      .from(transactions)
+      .where(and(gte(transactions.date, `${from.slice(0, 4)}-01-01`), lt(transactions.date, to)))
+      .orderBy(asc(transactions.date), asc(transactions.id))
+      .all(),
+  ]);
+
+  const cardByAccount = new Map(accounts.map((a) => [a.id, a.cardId]));
+  const audited = audit(
+    rows.flatMap((t) => {
+      const cardId = cardByAccount.get(t.accountId);
+      return cardId == null || !isPurchase(t) ? [] : [{ id: t.id, date: t.date, amountCents: t.amountCents, cardId, categoryId: categorize(t) }];
+    }),
+    cards,
+  );
+  return { audited, transactionsById: new Map(rows.map((t) => [t.id, t])), accounts };
 }

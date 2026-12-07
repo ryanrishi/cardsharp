@@ -3,6 +3,7 @@ import { PlaidError, type Plaid, type PlaidClient } from "plaid";
 import type { Db } from "@/db";
 import { plaidAccounts, plaidItems, transactions } from "@/db/schema";
 import { decrypt } from "@/lib/crypto";
+import { sendPushover } from "@/notify/pushover";
 
 export function plaidErrorCode(e: unknown): string | undefined {
   if (!(e instanceof PlaidError)) return undefined;
@@ -47,6 +48,15 @@ async function fetchChanges(client: PlaidClient, accessToken: string, cursor: st
   return { ...changes, cursor };
 }
 
+async function onItemBroken(institutionName: string, error: string) {
+  if (!process.env.PUSHOVER_TOKEN) return;
+  await sendPushover({
+    title: `cardsharp: reconnect ${institutionName}`,
+    message: `Plaid sync for ${institutionName} failed (${error}). Open Accounts and use Reconnect.`,
+    url: process.env.APP_BASE_URL ? `${process.env.APP_BASE_URL}/accounts` : undefined,
+  }).catch((err) => console.error("Pushover failed:", err instanceof Error ? err.message : err));
+}
+
 const itemLocks = new Map<string, Promise<unknown>>();
 
 export function syncItem(db: Db, client: PlaidClient, itemId: string) {
@@ -89,13 +99,12 @@ async function syncItemUnlocked(db: Db, client: PlaidClient, itemId: string) {
     } catch (e) {
       const code = plaidErrorCode(e);
       if (code === "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION" && attempt < 3) continue;
+      const lastError = code ?? (e instanceof Error ? e.message : String(e));
       db.update(plaidItems)
-        .set({
-          status: code === "ITEM_LOGIN_REQUIRED" ? "login_required" : "error",
-          lastError: code ?? (e instanceof Error ? e.message : String(e)),
-        })
+        .set({ status: code === "ITEM_LOGIN_REQUIRED" ? "login_required" : "error", lastError })
         .where(eq(plaidItems.id, itemId))
         .run();
+      if (item.status === "ok") await onItemBroken(item.institutionName, lastError);
       throw e;
     }
   }

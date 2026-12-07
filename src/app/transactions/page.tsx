@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { and, asc, gte, lt } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
-import { categories, transactions } from "@/db/schema";
-import { audit } from "@/rewards/audit";
-import { isPurchase, merchantKey } from "@/rewards/category";
-import { loadCategorizer, loadRewardCards } from "@/rewards/load";
+import { categories } from "@/db/schema";
+import { merchantKey } from "@/rewards/category";
+import { loadAudit } from "@/rewards/load";
 import { localToday } from "@/lib/dates";
 import { dollars } from "@/lib/format";
 import { CategoryPicker } from "@/components/category-picker";
@@ -29,29 +28,10 @@ async function Audit({ searchParams }: { searchParams: Promise<{ month?: string 
   const nextMonth = shiftMonth(month, 1);
 
   const db = getDb();
-  const [cards, allCategories, categorize, accounts, rows] = await Promise.all([
-    loadRewardCards(db),
+  const [allCategories, { audited, transactionsById: byId, accounts }] = await Promise.all([
     db.select().from(categories).orderBy(asc(categories.label)).all(),
-    loadCategorizer(db),
-    db.query.plaidAccounts.findMany(),
-    db
-      .select()
-      .from(transactions)
-      .where(and(gte(transactions.date, `${month.slice(0, 4)}-01-01`), lt(transactions.date, `${nextMonth}-01`)))
-      .orderBy(asc(transactions.date), asc(transactions.id))
-      .all(),
+    loadAudit(db, `${month}-01`, `${nextMonth}-01`),
   ]);
-
-  const cardByAccount = new Map(accounts.map((a) => [a.id, a.cardId]));
-  const byId = new Map(rows.map((t) => [t.id, t]));
-
-  const audited = audit(
-    rows.flatMap((t) => {
-      const cardId = cardByAccount.get(t.accountId);
-      return cardId == null || !isPurchase(t) ? [] : [{ id: t.id, date: t.date, amountCents: t.amountCents, cardId, categoryId: categorize(t) }];
-    }),
-    cards,
-  );
 
   const inMonth = audited.filter((r) => r.date.startsWith(month)).reverse();
   const missedMonth = inMonth.reduce((sum, r) => sum + r.missedCents, 0);

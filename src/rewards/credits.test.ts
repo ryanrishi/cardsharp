@@ -34,7 +34,7 @@ describe("matchesCredit", () => {
 });
 
 describe("creditStatus", () => {
-  const dunkin: CreditDefinition = { id: 1, amountCents: 700, period: "monthly", detection: "merchant_spend", matchPattern: "dunkin" };
+  const dunkin: CreditDefinition = { id: 1, amountCents: 700, period: "monthly", detection: "merchant_spend", matchPattern: "dunkin", endsOn: null };
   const purchase = (id: string, date: string, amountCents: number, name = "DUNKIN #1", pending = false) => ({
     id,
     date,
@@ -62,12 +62,17 @@ describe("creditStatus", () => {
     expect(creditStatus(dunkin, "2026-12-06", null, [purchase("a", "2026-12-05", 450, "DUNKIN #1", true)], 0).usedCents).toBe(0);
   });
 
+  it("counts days to the benefit end when it comes before the reset", () => {
+    const hotels: CreditDefinition = { id: 3, amountCents: 25_000, period: "annual", detection: "manual", matchPattern: null, endsOn: "2026-12-20" };
+    expect(creditStatus(hotels, "2026-12-13", null, [], 0).daysLeft).toBe(8);
+  });
+
   it("ignores refunds", () => {
     expect(creditStatus(dunkin, "2026-12-06", null, [purchase("a", "2026-12-02", -450)], 0).usedCents).toBe(0);
   });
 
   it("uses manual check-off for manual credits", () => {
-    const uber: CreditDefinition = { id: 2, amountCents: 1000, period: "monthly", detection: "manual", matchPattern: null };
+    const uber: CreditDefinition = { id: 2, amountCents: 1000, period: "monthly", detection: "manual", matchPattern: null, endsOn: null };
     expect(creditStatus(uber, "2026-12-06", null, [], 0).remainingCents).toBe(1000);
     expect(creditStatus(uber, "2026-12-06", null, [], 1000).remainingCents).toBe(0);
   });

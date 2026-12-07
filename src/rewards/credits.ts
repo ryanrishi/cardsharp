@@ -6,6 +6,7 @@ export type CreditDefinition = {
   period: CreditPeriod;
   detection: "merchant_spend" | "manual";
   matchPattern: string | null;
+  endsOn: string | null;
 };
 
 export type Purchase = {
@@ -20,6 +21,7 @@ export type Purchase = {
 export type CreditStatus = {
   start: string;
   end: string;
+  /** Days until the period resets or the benefit ends, whichever is first. */
   daysLeft: number;
   usedCents: number;
   remainingCents: number;
@@ -74,7 +76,7 @@ export function creditStatus(
   return {
     start,
     end,
-    daysLeft: Math.round((Date.parse(end) - Date.parse(today)) / DAY_MS),
+    daysLeft: Math.round((Math.min(Date.parse(end), credit.endsOn ? Date.parse(credit.endsOn) + DAY_MS : Infinity) - Date.parse(today)) / DAY_MS),
     usedCents,
     remainingCents: credit.amountCents - usedCents,
     matches,
