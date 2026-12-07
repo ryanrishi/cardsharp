@@ -2,12 +2,16 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/db";
 
+function formatCpp(low: number, high: number) {
+  return low === high ? `${low}¢/pt` : `${low}–${high}¢/pt`;
+}
+
 async function CardList() {
   await connection();
   const db = getDb();
   const cards = await db.query.cards.findMany({
     with: {
-      program: true,
+      program: { with: { redemptions: true } },
       earnRules: { with: { category: true }, orderBy: (r, { desc }) => desc(r.multiplier) },
       credits: true,
     },
@@ -21,9 +25,17 @@ async function CardList() {
           <h2 className="text-lg font-semibold">
             {card.name}{" "}
             <span className="text-sm font-normal text-neutral-500">
-              {card.program.name} · {card.program.centsPerPoint}¢/pt · ${card.annualFeeCents / 100}/yr
+              {card.program.name} · ${card.annualFeeCents / 100}/yr
             </span>
           </h2>
+          <ul className="text-sm">
+            {card.program.redemptions.map((r) => (
+              <li key={r.id}>
+                {r.name}: {formatCpp(r.lowCentsPerPoint, r.highCentsPerPoint)}
+                {r.isDefault && <span className="text-neutral-500"> — used for comparisons</span>}
+              </li>
+            ))}
+          </ul>
           <ul className="text-sm">
             {card.earnRules.map((r) => (
               <li key={r.id}>

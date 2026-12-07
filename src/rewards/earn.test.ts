@@ -5,7 +5,7 @@ const reserve: RewardCard = {
   id: 1,
   name: "Reserve",
   baseMultiplier: 1,
-  centsPerPoint: 1.5,
+  centsPerPoint: { low: 1, high: 2 },
   rules: [
     { categoryId: "dining", multiplier: 3, annualCapCents: null, multiplierAfterCap: null },
     { categoryId: "flights", multiplier: 4, annualCapCents: null, multiplierAfterCap: null },
@@ -16,7 +16,7 @@ const gold: RewardCard = {
   id: 2,
   name: "Gold",
   baseMultiplier: 1,
-  centsPerPoint: 1.2,
+  centsPerPoint: { low: 1.2, high: 1.2 },
   rules: [
     { categoryId: "dining", multiplier: 4, annualCapCents: 5_000_000, multiplierAfterCap: 1 },
     { categoryId: "groceries", multiplier: 4, annualCapCents: 2_500_000, multiplierAfterCap: null },
@@ -24,10 +24,12 @@ const gold: RewardCard = {
 };
 
 describe("earn", () => {
-  it("uses the category multiplier and the program cpp", () => {
+  it("uses the category multiplier and the midpoint of the cpp range", () => {
     const e = earn(reserve, "dining", 10_000);
     expect(e.points).toBe(300);
     expect(e.valueCents).toBe(450);
+    expect(e.lowValueCents).toBe(300);
+    expect(e.highValueCents).toBe(600);
   });
 
   it("uses the base multiplier when no rule matches", () => {

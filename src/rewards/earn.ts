@@ -5,11 +5,13 @@ export type EarnRule = {
   multiplierAfterCap: number | null;
 };
 
+export type CentsPerPoint = { low: number; high: number };
+
 export type RewardCard = {
   id: number;
   name: string;
   baseMultiplier: number;
-  centsPerPoint: number;
+  centsPerPoint: CentsPerPoint;
   rules: EarnRule[];
 };
 
@@ -17,7 +19,20 @@ export type Earning = {
   card: RewardCard;
   points: number;
   valueCents: number;
+  lowValueCents: number;
+  highValueCents: number;
 };
+
+function value(card: RewardCard, points: number): Earning {
+  const { low, high } = card.centsPerPoint;
+  return {
+    card,
+    points,
+    valueCents: (points * (low + high)) / 2,
+    lowValueCents: points * low,
+    highValueCents: points * high,
+  };
+}
 
 export type CapUsage = (cardId: number, categoryId: string) => number;
 
@@ -29,7 +44,7 @@ export function earn(
   amountCents: number,
   capUsedCents = 0,
 ): Earning {
-  if (amountCents <= 0) return { card, points: 0, valueCents: 0 };
+  if (amountCents <= 0) return value(card, 0);
 
   const rule = card.rules.find((r) => r.categoryId === categoryId);
   const bonus = rule?.multiplier ?? card.baseMultiplier;
@@ -44,7 +59,7 @@ export function earn(
     points = (atBonusCents / 100) * bonus + ((amountCents - atBonusCents) / 100) * afterCap;
   }
 
-  return { card, points, valueCents: points * card.centsPerPoint };
+  return value(card, points);
 }
 
 export function rankCards(

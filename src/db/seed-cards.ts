@@ -64,12 +64,20 @@ function addCard(
 export function seedCards(tx: Tx) {
   const [ur, mr] = tx
     .insert(schema.programs)
-    .values([
-      { name: "Chase Ultimate Rewards", centsPerPoint: 1.5 },
-      { name: "Amex Membership Rewards", centsPerPoint: 1.5 },
-    ])
+    .values([{ name: "Chase Ultimate Rewards" }, { name: "Amex Membership Rewards" }])
     .returning({ id: schema.programs.id })
     .all();
+
+  tx.insert(schema.redemptions)
+    .values([
+      { programId: ur.id, name: "Airline and hotel transfers", lowCentsPerPoint: 1.3, highCentsPerPoint: 2, isDefault: true },
+      { programId: ur.id, name: "Chase Travel with Points Boost", lowCentsPerPoint: 1, highCentsPerPoint: 2 },
+      { programId: ur.id, name: "Cash back", lowCentsPerPoint: 1, highCentsPerPoint: 1 },
+      { programId: mr.id, name: "Airline and hotel transfers", lowCentsPerPoint: 1.3, highCentsPerPoint: 2, isDefault: true },
+      { programId: mr.id, name: "Amex Travel flights", lowCentsPerPoint: 1, highCentsPerPoint: 1 },
+      { programId: mr.id, name: "Statement credit", lowCentsPerPoint: 0.6, highCentsPerPoint: 0.6 },
+    ])
+    .run();
 
   addCard(
     tx,

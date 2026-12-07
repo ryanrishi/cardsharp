@@ -58,8 +58,18 @@ CREATE TABLE `earn_rules` (
 CREATE UNIQUE INDEX `earn_rules_card_category` ON `earn_rules` (`card_id`,`category_id`);--> statement-breakpoint
 CREATE TABLE `programs` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`name` text NOT NULL,
-	`cents_per_point` real NOT NULL
+	`name` text NOT NULL
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `programs_name_unique` ON `programs` (`name`);
+CREATE UNIQUE INDEX `programs_name_unique` ON `programs` (`name`);--> statement-breakpoint
+CREATE TABLE `redemptions` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`program_id` integer NOT NULL,
+	`name` text NOT NULL,
+	`low_cents_per_point` real NOT NULL,
+	`high_cents_per_point` real NOT NULL,
+	`is_default` integer DEFAULT false NOT NULL,
+	FOREIGN KEY (`program_id`) REFERENCES `programs`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `redemptions_one_default` ON `redemptions` (`program_id`) WHERE "redemptions"."is_default" = 1;

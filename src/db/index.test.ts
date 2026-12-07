@@ -12,5 +12,6 @@ describe("openDb", () => {
     expect(cards.map((c) => c.name).sort()).toEqual(["Amex Gold", "Chase Sapphire Reserve"]);
     expect(cards.every((c) => c.earnRules.length > 0 && c.credits.length > 0)).toBe(true);
     expect(db.select().from(schema.programs).all()).toHaveLength(2);
+    expect(db.select().from(schema.redemptions).all().filter((r) => r.isDefault)).toHaveLength(2);
   });
 });

@@ -1,11 +1,25 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const programs = sqliteTable("programs", {
   id: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
-  centsPerPoint: real().notNull(),
 });
+
+export const redemptions = sqliteTable(
+  "redemptions",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    programId: integer()
+      .notNull()
+      .references(() => programs.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    lowCentsPerPoint: real().notNull(),
+    highCentsPerPoint: real().notNull(),
+    isDefault: integer({ mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [uniqueIndex("redemptions_one_default").on(t.programId).where(sql`${t.isDefault} = 1`)],
+);
 
 export const cards = sqliteTable("cards", {
   id: integer().primaryKey({ autoIncrement: true }),
@@ -76,6 +90,11 @@ export const categoryMap = sqliteTable("category_map", {
 
 export const programsRelations = relations(programs, ({ many }) => ({
   cards: many(cards),
+  redemptions: many(redemptions),
+}));
+
+export const redemptionsRelations = relations(redemptions, ({ one }) => ({
+  program: one(programs, { fields: [redemptions.programId], references: [programs.id] }),
 }));
 
 export const cardsRelations = relations(cards, ({ one, many }) => ({
