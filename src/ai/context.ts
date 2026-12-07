@@ -73,7 +73,7 @@ export function formatAskContext(c: AskContext): string {
     const scope = cr.appliesToThisMerchant
       ? "; APPLIES to this merchant"
       : cr.merchantPattern
-        ? `; only at merchants matching /${cr.merchantPattern}/i, not this one`
+        ? `; only at merchants matching /${cr.merchantPattern}/i${c.merchant ? ", not this one" : ""}`
         : "; merchant eligibility not tracked, see notes";
     lines.push(
       `- ${cr.cardName}: ${cr.name}, ${dollars(cr.remainingCents)} of ${dollars(cr.amountCents)} left, ${cr.daysLeft} days left${scope}${cr.notes ? ` (${cr.notes})` : ""}`,

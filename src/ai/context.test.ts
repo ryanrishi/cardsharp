@@ -56,6 +56,15 @@ describe("formatAskContext", () => {
     expect(text).toContain("Uber Cash, $10.00 of $10.00 left, 25 days left; merchant eligibility not tracked, see notes");
   });
 
+  it("does not claim a mismatch when no merchant is given", () => {
+    const text = formatAskContext({
+      ...base,
+      merchant: "",
+      credits: [{ cardName: "Amex Gold", name: "Dunkin' credit", amountCents: 700, remainingCents: 700, daysLeft: 25, notes: null, merchantPattern: "dunkin", appliesToThisMerchant: false }],
+    });
+    expect(text).toContain("Dunkin' credit, $7.00 of $7.00 left, 25 days left; only at merchants matching /dunkin/i\n");
+  });
+
   it("says when the category and merchant are unknown", () => {
     const text = formatAskContext({ ...base, merchant: "", category: null, ranking: [], pastPurchases: [] });
     expect(text).toContain("Purchase: (no merchant given), $80.00");
