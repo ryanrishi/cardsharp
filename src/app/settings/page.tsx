@@ -148,7 +148,10 @@ async function Settings() {
               {!card.active && <span className="text-muted-foreground"> (inactive)</span>}
             </summary>
             <div className="mt-4 flex flex-col gap-6">
-              <ActionForm key={JSON.stringify(card)} action={actions.updateCard.bind(null, card.id)}>
+              <ActionForm
+                key={[card.name, card.issuer, card.programId, card.annualFeeCents, card.baseMultiplier, card.anniversaryMonth, card.active].join("|")}
+                action={actions.updateCard.bind(null, card.id)}
+              >
                 <Row>
                   <Field label="Name" name="name" defaultValue={card.name} className="w-56" />
                   <Field label="Issuer" name="issuer" defaultValue={card.issuer} className="w-36" />

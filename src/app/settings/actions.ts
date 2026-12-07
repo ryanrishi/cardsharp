@@ -1,9 +1,9 @@
 "use server";
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
-import { cards, creditDetections, creditPeriods, credits, earnRules, merchantOverrides, programs, redemptions } from "@/db/schema";
+import { cards, creditDetections, creditPeriods, credits, creditUsage, earnRules, merchantOverrides, programs, redemptions } from "@/db/schema";
 import { localToday } from "@/lib/dates";
 import { cents, num, oneOf, optCents, optDate, optMonth, optNum, optPattern, optText, text } from "./form";
 
@@ -56,7 +56,10 @@ export async function setDefaultRedemption(id: number): Promise<string | null> {
 
 export async function deleteRedemption(id: number): Promise<string | null> {
   return attempt(() => {
-    getDb().delete(redemptions).where(eq(redemptions.id, id)).run();
+    const db = getDb();
+    const r = db.select().from(redemptions).where(eq(redemptions.id, id)).get();
+    if (r?.isDefault) throw new Error("Make another method the default before you delete this one");
+    db.delete(redemptions).where(eq(redemptions.id, id)).run();
   });
 }
 
@@ -77,13 +80,23 @@ export async function addCard(fd: FormData): Promise<string | null> {
   });
 }
 
+/** A new anniversary month moves cardmember-year boundaries, so those credits' manual check-offs are cleared. */
 export async function updateCard(id: number, fd: FormData): Promise<string | null> {
   return attempt(() => {
-    getDb()
-      .update(cards)
-      .set({ ...cardValues(fd), active: fd.get("active") === "on" })
-      .where(eq(cards.id, id))
-      .run();
+    const values = { ...cardValues(fd), active: fd.get("active") === "on" };
+    getDb().transaction((tx) => {
+      const before = tx.select().from(cards).where(eq(cards.id, id)).get();
+      tx.update(cards).set(values).where(eq(cards.id, id)).run();
+      if (before && before.anniversaryMonth !== values.anniversaryMonth) {
+        const ids = tx
+          .select({ id: credits.id })
+          .from(credits)
+          .where(and(eq(credits.cardId, id), eq(credits.period, "cardmember_year")))
+          .all()
+          .map((c) => c.id);
+        if (ids.length > 0) tx.delete(creditUsage).where(inArray(creditUsage.creditId, ids)).run();
+      }
+    });
   });
 }
 
@@ -138,9 +151,15 @@ export async function addCredit(cardId: number, fd: FormData): Promise<string | 
   });
 }
 
+/** A new period changes the period boundaries, so manual check-offs for the old periods are cleared. */
 export async function updateCredit(id: number, fd: FormData): Promise<string | null> {
   return attempt(() => {
-    getDb().update(credits).set(creditValues(fd)).where(eq(credits.id, id)).run();
+    const values = creditValues(fd);
+    getDb().transaction((tx) => {
+      const before = tx.select().from(credits).where(eq(credits.id, id)).get();
+      tx.update(credits).set(values).where(eq(credits.id, id)).run();
+      if (before && before.period !== values.period) tx.delete(creditUsage).where(eq(creditUsage.creditId, id)).run();
+    });
   });
 }
 
