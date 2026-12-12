@@ -17,7 +17,8 @@ const periodLabels: Record<(typeof creditPeriods)[number], string> = {
   cardmember_year: "Cardmember year",
 };
 const detectionLabels: Record<(typeof creditDetections)[number], string> = {
-  merchant_spend: "Auto (merchant pattern)",
+  statement_credit: "Auto (statement credit)",
+  merchant_spend: "Auto (purchase at merchant)",
   manual: "Manual",
 };
 
@@ -205,7 +206,7 @@ async function Settings() {
                         <Field label="Amount ($)" name="amount" type="number" step="any" min="0" defaultValue={money(c.amountCents)} className="w-20" />
                         <Select label="Period" name="period" defaultValue={c.period} options={periodOptions} />
                         <Select label="Detection" name="detection" defaultValue={c.detection} options={detectionOptions} />
-                        <Field label="Merchant pattern" name="matchPattern" defaultValue={c.matchPattern ?? ""} className="w-44" />
+                        <Field label="Pattern" name="matchPattern" defaultValue={c.matchPattern ?? ""} className="w-44" />
                         <Field label="Ends on" name="endsOn" type="date" defaultValue={c.endsOn ?? ""} />
                         <Field label="Notes" name="notes" defaultValue={c.notes ?? ""} className="w-64" />
                         <Save />
@@ -220,7 +221,7 @@ async function Settings() {
                     <Field label="Amount ($)" name="amount" type="number" step="any" min="0" className="w-20" />
                     <Select label="Period" name="period" options={periodOptions} />
                     <Select label="Detection" name="detection" defaultValue="manual" options={detectionOptions} />
-                    <Field label="Merchant pattern" name="matchPattern" className="w-44" />
+                    <Field label="Pattern" name="matchPattern" className="w-44" />
                     <Field label="Ends on" name="endsOn" type="date" />
                     <Field label="Notes" name="notes" className="w-64" />
                     <Save>Add</Save>
