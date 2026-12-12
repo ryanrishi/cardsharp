@@ -3,7 +3,9 @@ import type { Db } from "@/db";
 import { transactions } from "@/db/schema";
 import { audit } from "./audit";
 import { isPurchase, resolveCategory, type Categorizable } from "./category";
-import { creditStatus, periodFor } from "./credits";
+import { creditStatus, periodFor, type CardTransaction } from "./credits";
+import { cardYears, creditHistory } from "./history";
+import { inbox, offersByYear } from "./inbox";
 import type { RewardCard } from "./earn";
 
 export async function loadRewardCards(db: Db): Promise<RewardCard[]> {
@@ -25,22 +27,28 @@ export async function loadRewardCards(db: Db): Promise<RewardCard[]> {
   });
 }
 
-export async function loadCreditStatuses(db: Db, today: string) {
-  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
-  const cards = await db.query.cards.findMany({
-    where: (c, { eq }) => eq(c.active, true),
-    with: {
-      credits: { with: { usage: true } },
-      plaidAccounts: {
-        with: { transactions: { where: (t, { gte }) => gte(t.date, yearAgo) } },
-      },
-    },
-    orderBy: (c, { asc }) => asc(c.name),
-  });
+async function loadCardTransactions(db: Db) {
+  const [cards, labels] = await Promise.all([
+    db.query.cards.findMany({
+      where: (c, { eq }) => eq(c.active, true),
+      with: { credits: { with: { usage: true } }, plaidAccounts: { with: { transactions: true } } },
+      orderBy: (c, { asc }) => asc(c.name),
+    }),
+    db.query.transactionLabels.findMany(),
+  ]);
+  const labelById = new Map(labels.map((l) => [l.transactionId, { kind: l.kind, creditId: l.creditId }]));
+  return cards.map(({ plaidAccounts, ...card }) => ({
+    card,
+    transactions: plaidAccounts
+      .flatMap((a) => a.transactions)
+      .map((t): CardTransaction => ({ ...t, label: labelById.get(t.id) ?? null }))
+      .sort((a, b) => b.date.localeCompare(a.date)),
+  }));
+}
 
-  return cards.flatMap((card) => {
-    const purchases = card.plaidAccounts.flatMap((a) => a.transactions);
-    return card.credits
+export async function loadCreditStatuses(db: Db, today: string) {
+  return (await loadCardTransactions(db)).flatMap(({ card, transactions }) =>
+    card.credits
       .filter((credit) => credit.endsOn == null || credit.endsOn >= today)
       .map((credit) => {
         const { start } = periodFor(credit.period, today, card.anniversaryMonth);
@@ -50,9 +58,32 @@ export async function loadCreditStatuses(db: Db, today: string) {
           credit,
           manualCents,
           needsAnniversaryMonth: credit.period === "cardmember_year" && card.anniversaryMonth == null,
-          status: creditStatus(credit, today, card.anniversaryMonth, purchases, manualCents),
+          status: creditStatus(credit, today, card.anniversaryMonth, transactions, manualCents),
         };
-      });
+      }),
+  );
+}
+
+/** Per card, over the last 24 months: credit history, value captured per cardmember year (whole years), the inbox, and offer savings. */
+export async function loadCreditOverview(db: Db, today: string) {
+  const from = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 24, 1)).toISOString().slice(0, 10);
+  return (await loadCardTransactions(db)).map(({ card, transactions }) => {
+    const yearsFrom = periodFor("cardmember_year", from, card.anniversaryMonth).start;
+    const histories = card.credits.map((credit) => ({
+      credit,
+      history: creditHistory(credit, yearsFrom, today, card.anniversaryMonth, transactions, new Map(credit.usage.map((u) => [u.periodStart, u.amountCents]))),
+    }));
+    return {
+      card,
+      dataSince: transactions.at(-1)?.date ?? null,
+      credits: histories
+        .map(({ credit, history }) => ({ credit, history: history.filter((p) => p.end > from) }))
+        .filter((c) => c.history.length > 0),
+      years: cardYears(card.anniversaryMonth, yearsFrom, today, histories.map((c) => c.history)),
+      inbox: inbox(transactions, card.credits).filter((t) => t.date >= from),
+      labeled: transactions.filter((t) => t.label != null),
+      offers: offersByYear(transactions),
+    };
   });
 }
 

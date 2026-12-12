@@ -62,7 +62,7 @@ export const earnRules = sqliteTable(
 );
 
 export const creditPeriods = ["monthly", "semiannual", "annual", "cardmember_year"] as const;
-export const creditDetections = ["merchant_spend", "manual"] as const;
+export const creditDetections = ["statement_credit", "merchant_spend", "manual"] as const;
 
 export const credits = sqliteTable("credits", {
   id: integer().primaryKey({ autoIncrement: true }),
@@ -145,6 +145,16 @@ export const merchantOverrides = sqliteTable("merchant_overrides", {
   categoryId: text()
     .notNull()
     .references(() => categories.id),
+});
+
+export const transactionLabelKinds = ["credit", "offer", "ignore"] as const;
+
+export const transactionLabels = sqliteTable("transaction_labels", {
+  transactionId: text()
+    .primaryKey()
+    .references(() => transactions.id, { onDelete: "cascade" }),
+  kind: text({ enum: transactionLabelKinds }).notNull(),
+  creditId: integer().references(() => credits.id, { onDelete: "cascade" }),
 });
 
 export const programsRelations = relations(programs, ({ many }) => ({

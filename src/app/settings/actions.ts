@@ -133,7 +133,7 @@ export async function deleteRule(id: number): Promise<string | null> {
 function creditValues(fd: FormData) {
   const detection = oneOf(fd, "detection", creditDetections);
   const matchPattern = optPattern(fd, "matchPattern");
-  if (detection === "merchant_spend" && !matchPattern) throw new Error("A merchant pattern is required for auto-detection");
+  if (detection !== "manual" && !matchPattern) throw new Error("A pattern is required for auto-detection");
   return {
     name: text(fd, "name"),
     amountCents: cents(fd, "amount"),

@@ -20,11 +20,12 @@ const reserveRules: Rule[] = [
 ];
 
 const reserveCredits: Credit[] = [
-  { name: "Travel credit", amountCents: 30_000, period: "cardmember_year", detection: "manual", sourceUrl: reserveUrl },
+  { name: "Travel credit", amountCents: 30_000, period: "cardmember_year", detection: "statement_credit", matchPattern: "travel credit", sourceUrl: reserveUrl },
   { name: "The Edit credit", amountCents: 50_000, period: "annual", detection: "manual", notes: "Up to $250 per prepaid 2+ night booking", sourceUrl: reserveUrl },
   { name: "Select hotels credit", amountCents: 25_000, period: "annual", detection: "manual", endsOn: "2026-12-31", notes: "One time; prepaid 2+ night Chase Travel booking at IHG, Montage, Pendry, Omni, Virgin, Minor, Pan Pacific", sourceUrl: reserveBenefitsUrl },
   { name: "Exclusive Tables dining credit", amountCents: 15_000, period: "semiannual", detection: "manual", notes: "Sapphire Reserve Exclusive Tables restaurants on OpenTable", sourceUrl: reserveUrl },
   { name: "StubHub credit", amountCents: 15_000, period: "semiannual", detection: "merchant_spend", matchPattern: "stubhub|viagogo", endsOn: "2027-12-31", notes: "Activation required", sourceUrl: reserveUrl },
+  { name: "Shops at Chase credit", amountCents: 25_000, period: "annual", detection: "statement_credit", matchPattern: "shops at chase", notes: "Unlocked by $75K spend in a calendar year", sourceUrl: reserveBenefitsUrl, verifiedOn: "2026-12-12" },
   { name: "DoorDash promos", amountCents: 3_500, period: "monthly", detection: "manual", endsOn: "2029-12-31", notes: "In-app: $15 off any order + 2 × $10 off non-restaurant orders", sourceUrl: reserveUrl },
   { name: "Lyft credit", amountCents: 1_000, period: "monthly", detection: "merchant_spend", matchPattern: "lyft", endsOn: "2027-09-30", notes: "In-app credit on the ride subtotal", sourceUrl: reserveUrl },
   { name: "Peloton membership credit", amountCents: 1_000, period: "monthly", detection: "merchant_spend", matchPattern: "peloton", endsOn: "2027-12-31", notes: "Activation required", sourceUrl: reserveBenefitsUrl },
@@ -39,10 +40,10 @@ const goldRules: Rule[] = [
 ];
 
 const goldCredits: Credit[] = [
-  { name: "Dining credit", amountCents: 1_000, period: "monthly", detection: "merchant_spend", matchPattern: "grubhub|seamless|buffalo wild wings|five guys|cheesecake factory|\\bwonder\\b", notes: "Enrollment required", sourceUrl: goldDiningUrl },
+  { name: "Dining credit", amountCents: 1_000, period: "monthly", detection: "statement_credit", matchPattern: "dining credit", notes: "Enrollment required; Grubhub, Seamless, Buffalo Wild Wings, Five Guys, The Cheesecake Factory, Wonder", sourceUrl: goldDiningUrl },
   { name: "Uber Cash", amountCents: 1_000, period: "monthly", detection: "manual", notes: "In-app; add the card to Uber", sourceUrl: goldUrl },
-  { name: "Resy credit", amountCents: 5_000, period: "semiannual", detection: "manual", notes: "Enrollment required; US Resy restaurants", sourceUrl: goldUrl },
-  { name: "Dunkin' credit", amountCents: 700, period: "monthly", detection: "merchant_spend", matchPattern: "dunkin", notes: "Enrollment required", sourceUrl: goldUrl },
+  { name: "Resy credit", amountCents: 5_000, period: "semiannual", detection: "statement_credit", matchPattern: "resy credit", notes: "Enrollment required; US Resy restaurants", sourceUrl: goldUrl },
+  { name: "Dunkin' credit", amountCents: 700, period: "monthly", detection: "statement_credit", matchPattern: "dunkin", notes: "Enrollment required", sourceUrl: goldUrl },
 ];
 
 function addCard(
@@ -58,7 +59,7 @@ function addCard(
     .returning({ id: schema.cards.id })
     .get();
   tx.insert(schema.earnRules).values(rules.map((r) => ({ ...r, cardId, verifiedOn }))).run();
-  tx.insert(schema.credits).values(credits.map((c) => ({ ...c, cardId, verifiedOn }))).run();
+  tx.insert(schema.credits).values(credits.map((c) => ({ verifiedOn, ...c, cardId }))).run();
 }
 
 export function seedCards(tx: Tx) {
