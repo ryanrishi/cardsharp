@@ -62,6 +62,8 @@ export function periodsBetween(period: CreditPeriod, from: string, to: string, a
   return periods;
 }
 
+export const isChaseOffer = (t: Pick<CardTransaction, "name">) => /^offer:/i.test(t.name);
+
 export function matchesCredit(pattern: string, t: Pick<CardTransaction, "name" | "merchantName">): boolean {
   const re = new RegExp(pattern, "i");
   return re.test(t.name) || (t.merchantName != null && re.test(t.merchantName));
@@ -69,15 +71,16 @@ export function matchesCredit(pattern: string, t: Pick<CardTransaction, "name" |
 
 /**
  * A posted transaction on the credit's card counts toward the credit when the owner labeled it with the credit or, if it has no label, when it
- * matches the pattern: a statement credit (negative amount) for `statement_credit`, a purchase for `merchant_spend`.
+ * is dated on or before the credit's end date and matches the pattern: a statement credit (negative amount, not a Chase Offer) for
+ * `statement_credit`, a purchase for `merchant_spend`.
  */
 export function countsToward(credit: CreditDefinition, t: CardTransaction): boolean {
   if (t.pending) return false;
   if (t.label) return t.label.kind === "credit" && t.label.creditId === credit.id;
-  if (!credit.matchPattern) return false;
+  if (!credit.matchPattern || (credit.endsOn != null && t.date > credit.endsOn)) return false;
   switch (credit.detection) {
     case "statement_credit":
-      return t.amountCents < 0 && matchesCredit(credit.matchPattern, t);
+      return t.amountCents < 0 && !isChaseOffer(t) && matchesCredit(credit.matchPattern, t);
     case "merchant_spend":
       return t.amountCents > 0 && matchesCredit(credit.matchPattern, t);
     case "manual":

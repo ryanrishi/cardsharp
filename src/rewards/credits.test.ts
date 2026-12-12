@@ -111,6 +111,12 @@ describe("creditStatus", () => {
     expect(s.usedCents).toBe(2000);
   });
 
+  it("does not count Chase Offers or lines after the credit ends", () => {
+    expect(creditStatus(resy, "2026-03-20", null, [purchase("a", "2026-03-05", -2000, "Offer:Resy credit")], 0).usedCents).toBe(0);
+    const ended = { ...resy, endsOn: "2026-03-01" };
+    expect(creditStatus(ended, "2026-03-01", null, [purchase("a", "2026-03-05", -2000, "AMEX RESY CREDIT")], 0).usedCents).toBe(0);
+  });
+
   it("does not count a matching transaction the owner ignored", () => {
     const ignored = { ...purchase("a", "2026-03-05", -2000, "AMEX RESY CREDIT"), label: { kind: "ignore" as const, creditId: null } };
     expect(creditStatus(resy, "2026-03-20", null, [ignored], 0).usedCents).toBe(0);

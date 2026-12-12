@@ -9,6 +9,7 @@ describe("merchantStems", () => {
     expect(merchantStems({ name: "Harbor Goods", merchantName: null })).toEqual(["harbor"]);
     expect(merchantStems({ name: "DD *DOORDASH SOMEPLACE", merchantName: "DoorDash" })).toEqual(["doorda", "doorda"]);
     expect(merchantStems({ name: "SPOTIFY USA", merchantName: null })).toEqual(["spotif"]);
+    expect(merchantStems({ name: "SHOPSATCHASE*Widget", merchantName: null })).toEqual(["widget"]);
   });
 });
 
@@ -34,6 +35,7 @@ describe("looksLikeRefund", () => {
   it("matches on Plaid's merchant name too", () => {
     const aesop = txn("p", "2026-10-20", 20_000, "SHOPSATCHASE*Widget", { merchantName: "Widget" });
     expect(looksLikeRefund(txn("r", "2026-10-22", -4321, "SHOPSATCHASE*Widget"), [aesop])).toBe(true);
+    expect(looksLikeRefund(txn("r", "2026-10-22", -4321, "SHOPSATCHASE*Other"), [aesop])).toBe(false);
   });
 });
 

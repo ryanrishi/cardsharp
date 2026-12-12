@@ -17,9 +17,9 @@ describe("creditHistory", () => {
       new Map([["2026-11-01", 700]]),
     );
     expect(history).toEqual([
-      { start: "2026-09-01", end: "2026-10-01", amountCents: 700, usedCents: 700 },
-      { start: "2026-10-01", end: "2026-11-01", amountCents: 700, usedCents: 700 },
-      { start: "2026-11-01", end: "2026-12-01", amountCents: 700, usedCents: 700 },
+      { start: "2026-09-01", end: "2026-10-01", amountCents: 700, usedCents: 700, usedOn: "2026-09-03" },
+      { start: "2026-10-01", end: "2026-11-01", amountCents: 700, usedCents: 700, usedOn: "2026-10-20" },
+      { start: "2026-11-01", end: "2026-12-01", amountCents: 700, usedCents: 700, usedOn: "2026-11-01" },
     ]);
   });
 
@@ -30,7 +30,16 @@ describe("creditHistory", () => {
 });
 
 describe("cardYears", () => {
-  it("sums each credit period into the cardmember year it starts in", () => {
+  it("counts a calendar-year credit in the cardmember year it posted in", () => {
+    const shops: CreditDefinition = { id: 3, amountCents: 25_000, period: "annual", detection: "statement_credit", matchPattern: "shops at chase", endsOn: null };
+    const history = creditHistory(shops, "2025-06-01", "2026-12-01", 6, [txn("a", "2026-10-01", -25_000, "SHOPS AT CHASE $250/YEAR")], new Map());
+    expect(cardYears(6, "2025-06-01", "2026-12-01", [history])).toEqual([
+      { start: "2025-06-01", end: "2026-06-01", capturedCents: 0 },
+      { start: "2026-06-01", end: "2027-06-01", capturedCents: 25_000 },
+    ]);
+  });
+
+  it("sums each credit period into the cardmember year it was used in", () => {
     const transactions = [
       txn("a", "2025-03-05", -30_000, "TRAVEL CREDIT $300/YEAR"),
       txn("b", "2025-05-20", -700, "Dunkin'"),

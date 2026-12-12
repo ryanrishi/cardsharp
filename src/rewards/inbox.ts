@@ -1,8 +1,8 @@
-import { countsToward, type CardTransaction, type CreditDefinition } from "./credits";
+import { countsToward, isChaseOffer, type CardTransaction, type CreditDefinition } from "./credits";
 
 const REFUND_WINDOW_DAYS = 180;
 const DAY_MS = 86_400_000;
-const processorPrefix = /^(sp|sq|tst|aplpay|dd|pp|paypal)(\s*\*\s*|\s+)/;
+const processorPrefix = /^(sp|sq|tst|aplpay|dd|pp|paypal|shopsatchase)(\s*\*\s*|\s+)/;
 
 /** Short keys that let "SP MARINE LAYER" and "Marine Layer" match, from both the raw name and Plaid's merchant name. */
 export function merchantStems(t: Pick<CardTransaction, "name" | "merchantName">): string[] {
@@ -11,8 +11,6 @@ export function merchantStems(t: Pick<CardTransaction, "name" | "merchantName">)
     return stem ? [stem] : [];
   });
 }
-
-export const isChaseOffer = (t: Pick<CardTransaction, "name">) => /^offer:/i.test(t.name);
 
 const isPayment = (t: Pick<CardTransaction, "plaidCategory">) => t.plaidCategory?.startsWith("LOAN_PAYMENTS_") ?? false;
 

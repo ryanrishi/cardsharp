@@ -64,21 +64,22 @@ export async function loadCreditStatuses(db: Db, today: string) {
   );
 }
 
-/** Per card, over the last 24 months: credit history, value captured per cardmember year, the inbox, and offer savings. */
+/** Per card, over the last 24 months: credit history, value captured per cardmember year (whole years), the inbox, and offer savings. */
 export async function loadCreditOverview(db: Db, today: string) {
   const from = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 24, 1)).toISOString().slice(0, 10);
   return (await loadCardTransactions(db)).map(({ card, transactions }) => {
-    const credits = card.credits
-      .map((credit) => ({
-        credit,
-        history: creditHistory(credit, from, today, card.anniversaryMonth, transactions, new Map(credit.usage.map((u) => [u.periodStart, u.amountCents]))),
-      }))
-      .filter((c) => c.history.length > 0);
+    const yearsFrom = periodFor("cardmember_year", from, card.anniversaryMonth).start;
+    const histories = card.credits.map((credit) => ({
+      credit,
+      history: creditHistory(credit, yearsFrom, today, card.anniversaryMonth, transactions, new Map(credit.usage.map((u) => [u.periodStart, u.amountCents]))),
+    }));
     return {
       card,
       dataSince: transactions.at(-1)?.date ?? null,
-      credits,
-      years: cardYears(card.anniversaryMonth, from, today, credits.map((c) => c.history)),
+      credits: histories
+        .map(({ credit, history }) => ({ credit, history: history.filter((p) => p.end > from) }))
+        .filter((c) => c.history.length > 0),
+      years: cardYears(card.anniversaryMonth, yearsFrom, today, histories.map((c) => c.history)),
       inbox: inbox(transactions, card.credits).filter((t) => t.date >= from),
       labeled: transactions.filter((t) => t.label != null),
       offers: offersByYear(transactions),
