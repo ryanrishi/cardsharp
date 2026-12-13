@@ -77,7 +77,7 @@ async function CreditList() {
                 {tracker && (
                   <span className={issuerWins ? "font-medium text-foreground" : undefined}>
                     {issuerLabel[tracker.issuer]} tracker: {dollars(tracker.usedCents)} / {dollars(tracker.totalCents)} · read {shortDate.format(new Date(tracker.seenAt))} · app: {dollars(status.usedCents)}
-                    {!issuerWins && " (tracker is older than this period or the last purchase)"}
+                    {!issuerWins && " (tracker is from an earlier period or not after the last matched transaction)"}
                   </span>
                 )}
                 {credit.notes && <span>{credit.notes}</span>}

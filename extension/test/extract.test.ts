@@ -24,6 +24,19 @@ describe("Amex", () => {
     expect(extractTrackers(doc, "amex", today)).toEqual([{ name: "$84 Dunkin' Credit", usedCents: 300, totalCents: 700, periodEnd: "2026-12-31" }]);
   });
 
+  it("falls back to the labels when a bar is missing", () => {
+    const doc = page("amex-activity.html");
+    doc.querySelectorAll("progress").forEach((p) => p.remove());
+    expect(extractTrackers(doc, "amex", today)).toEqual([{ name: "$84 Dunkin' Credit", usedCents: 300, totalCents: 700, periodEnd: "2026-12-31" }]);
+  });
+
+  it("puts a month later than today's month in the previous year", () => {
+    expect(extractTrackers(page("amex-activity.html"), "amex", new Date(2027, 0, 2))).toMatchObject([
+      { periodEnd: "2026-12-31" },
+      { periodEnd: "2026-12-31" },
+    ]);
+  });
+
   it("finds nothing on a page without trackers", () => {
     expect(extractTrackers(page("chase-dining-detail.html"), "amex", today)).toEqual([]);
   });

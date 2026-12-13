@@ -10,21 +10,24 @@ function usDate(text) {
   return iso(new Date(y, m - 1, d));
 }
 
-/** The last day of the last month named in text such as "received Jul - Dec", in the year of `today`. */
+/** The last day of the last month named in text such as "received Jul - Dec": the latest such day that is not after the end of `today`'s month. */
 function monthEnd(text, today) {
   const names = clean(text).toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/g);
   if (!names) return null;
   const month = MONTHS.indexOf(names.at(-1).slice(0, 3));
-  return iso(new Date(today.getFullYear(), month + 1, 0));
+  const year = month > today.getMonth() ? today.getFullYear() - 1 : today.getFullYear();
+  return iso(new Date(year, month + 1, 0));
 }
 
-function amexTracker(progress, today) {
-  const card = progress.closest('[role="group"][aria-label], [data-testid="tracker-component"]');
-  const name = clean(card?.getAttribute("aria-label") || card?.querySelector("h1, h2, h3, h4")?.textContent);
+const AMEX_CARD = '[role="group"][aria-label], [data-testid="tracker-component"]';
+
+function amexTracker(card, today) {
+  const name = clean(card.getAttribute("aria-label") || card.querySelector("h1, h2, h3, h4")?.textContent);
   if (!name) return null;
 
-  let usedCents = toCents(progress.getAttribute("value"));
-  let totalCents = toCents(progress.getAttribute("max"));
+  const progress = card.querySelector("progress");
+  let usedCents = toCents(progress?.getAttribute("value"));
+  let totalCents = toCents(progress?.getAttribute("max"));
   const text = clean(card.textContent);
   if (!(totalCents > 0)) {
     const received = text.match(/\$([\d,.]+)\s+received/i);
@@ -40,7 +43,12 @@ function amexTracker(progress, today) {
 }
 
 function amex(doc, today) {
-  const trackers = [...doc.querySelectorAll("progress")].map((p) => amexTracker(p, today)).filter(Boolean);
+  const cards = new Set([
+    ...[...doc.querySelectorAll("progress")].map((p) => p.closest(AMEX_CARD)),
+    ...[...doc.querySelectorAll('[data-testid="tracker-component"]')].map((c) => c.querySelector('[role="group"][aria-label]') ?? c),
+  ]);
+  cards.delete(null);
+  const trackers = [...cards].map((card) => amexTracker(card, today)).filter(Boolean);
   return [...new Map(trackers.map((t) => [t.name, t])).values()];
 }
 

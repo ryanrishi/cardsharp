@@ -8,6 +8,10 @@ describe("preferIssuer", () => {
     expect(preferIssuer(tracker("2026-12-10T12:00:00"), "2026-12-12", "2026-12-01", ["2026-12-03"])).toBe(true);
   });
 
+  it("ignores a reading from the same day as a matched transaction", () => {
+    expect(preferIssuer(tracker("2026-12-03T08:00:00"), "2026-12-12", "2026-12-01", ["2026-12-03"])).toBe(false);
+  });
+
   it("ignores a reading from an earlier period", () => {
     expect(preferIssuer(tracker("2026-11-30T12:00:00"), "2026-12-12", "2026-12-01", [])).toBe(false);
   });
