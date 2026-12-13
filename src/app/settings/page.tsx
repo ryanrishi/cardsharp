@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
-import { categories, creditDetections, creditPeriods } from "@/db/schema";
+import { categories, creditDetections, creditPeriods, issuerTrackers } from "@/db/schema";
+import { dollars } from "@/lib/format";
+import { issuerMatches } from "@/trackers/match";
 import { cn } from "@/lib/utils";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -75,11 +77,12 @@ const money = (c: number | null) => (c == null ? "" : String(c / 100));
 async function Settings() {
   await connection();
   const db = getDb();
-  const [programs, cards, allCategories, overrides] = await Promise.all([
+  const [programs, cards, allCategories, overrides, trackers] = await Promise.all([
     db.query.programs.findMany({ with: { redemptions: true }, orderBy: (p, { asc }) => asc(p.name) }),
     db.query.cards.findMany({ with: { earnRules: true, credits: true }, orderBy: (c, { asc }) => asc(c.name) }),
     db.select().from(categories).orderBy(asc(categories.label)).all(),
     db.query.merchantOverrides.findMany({ orderBy: (o, { asc }) => asc(o.merchantKey) }),
+    db.select().from(issuerTrackers).orderBy(asc(issuerTrackers.issuer), asc(issuerTrackers.name)).all(),
   ]);
 
   const programOptions: [number, string][] = programs.map((p) => [p.id, p.name]);
@@ -245,6 +248,34 @@ async function Settings() {
             </Row>
           </ActionForm>
         </details>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Issuer trackers</h2>
+        <p className="text-sm text-muted-foreground">
+          Read by the cardsharp browser extension from the Amex and Chase benefit pages. Link each to a credit to show it on the Credits page.
+        </p>
+        {trackers.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
+        {trackers.map((t) => {
+          const creditOptions: [string | number, string][] = [
+            ["", "Not linked"],
+            ...cards.filter((c) => issuerMatches(t.issuer, c.issuer)).flatMap((c) => c.credits.map((cr): [number, string] => [cr.id, `${c.name}: ${cr.name}`])),
+          ];
+          return (
+            <div key={`${t.id}-${t.creditId}`} className="flex flex-wrap items-end gap-2">
+              <ActionForm action={actions.setTrackerCredit.bind(null, t.id)}>
+                <Row>
+                  <span className="w-72 pb-1.5 text-sm">
+                    {t.name} <span className="text-muted-foreground">({dollars(t.usedCents)} / {dollars(t.totalCents)})</span>
+                  </span>
+                  <Select label="Credit" name="creditId" options={creditOptions} defaultValue={t.creditId ?? ""} className="w-80" />
+                  <Save />
+                </Row>
+              </ActionForm>
+              <Delete action={actions.deleteTracker.bind(null, t.id)} />
+            </div>
+          );
+        })}
       </section>
 
       <section className="flex flex-col gap-2">

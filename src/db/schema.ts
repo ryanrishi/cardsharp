@@ -93,6 +93,23 @@ export const creditUsage = sqliteTable(
   (t) => [uniqueIndex("credit_usage_credit_period").on(t.creditId, t.periodStart)],
 );
 
+export const trackerIssuers = ["amex", "chase"] as const;
+
+export const issuerTrackers = sqliteTable(
+  "issuer_trackers",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    issuer: text({ enum: trackerIssuers }).notNull(),
+    name: text().notNull(),
+    usedCents: integer().notNull(),
+    totalCents: integer().notNull(),
+    periodEnd: text(),
+    seenAt: text().notNull(),
+    creditId: integer().references(() => credits.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("issuer_trackers_issuer_name").on(t.issuer, t.name)],
+);
+
 export const categoryMap = sqliteTable("category_map", {
   plaidDetailed: text().primaryKey(),
   categoryId: text()
@@ -181,6 +198,10 @@ export const earnRulesRelations = relations(earnRules, ({ one }) => ({
 export const creditsRelations = relations(credits, ({ one, many }) => ({
   card: one(cards, { fields: [credits.cardId], references: [cards.id] }),
   usage: many(creditUsage),
+}));
+
+export const issuerTrackersRelations = relations(issuerTrackers, ({ one }) => ({
+  credit: one(credits, { fields: [issuerTrackers.creditId], references: [credits.id] }),
 }));
 
 export const creditUsageRelations = relations(creditUsage, ({ one }) => ({

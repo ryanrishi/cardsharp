@@ -3,7 +3,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
-import { cards, creditDetections, creditPeriods, credits, creditUsage, earnRules, merchantOverrides, programs, redemptions } from "@/db/schema";
+import { cards, creditDetections, creditPeriods, credits, creditUsage, earnRules, issuerTrackers, merchantOverrides, programs, redemptions } from "@/db/schema";
 import { localToday } from "@/lib/dates";
 import { sendWeeklyDigest } from "@/notify/weekly";
 import { cents, num, oneOf, optCents, optDate, optMonth, optNum, optPattern, optText, text } from "./form";
@@ -173,6 +173,18 @@ export async function deleteCredit(id: number): Promise<string | null> {
 export async function deleteMerchantOverride(merchantKey: string): Promise<string | null> {
   return attempt(() => {
     getDb().delete(merchantOverrides).where(eq(merchantOverrides.merchantKey, merchantKey)).run();
+  });
+}
+
+export async function setTrackerCredit(id: number, fd: FormData): Promise<string | null> {
+  return attempt(() => {
+    getDb().update(issuerTrackers).set({ creditId: optNum(fd, "creditId") }).where(eq(issuerTrackers.id, id)).run();
+  });
+}
+
+export async function deleteTracker(id: number): Promise<string | null> {
+  return attempt(() => {
+    getDb().delete(issuerTrackers).where(eq(issuerTrackers.id, id)).run();
   });
 }
 
