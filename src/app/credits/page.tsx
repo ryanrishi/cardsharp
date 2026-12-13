@@ -11,6 +11,11 @@ import { CreditUsedToggle } from "@/components/credit-used-toggle";
 import { ServerActionButton } from "@/components/server-action-button";
 import { TransactionLabelForm } from "@/components/transaction-label-form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { issuerTrackers } from "@/db/schema";
+import { preferIssuer, type StoredTracker } from "@/trackers/view";
+
+const issuerLabel: Record<string, string> = { amex: "Amex", chase: "Chase" };
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 const periodLabel = {
   monthly: "Monthly",
@@ -22,12 +27,23 @@ const periodLabel = {
 async function CreditList() {
   await connection();
   const today = localToday();
-  const rows = (await loadCreditStatuses(getDb(), today)).sort(
-    (a, b) => Number(a.status.remainingCents === 0) - Number(b.status.remainingCents === 0) || a.status.daysLeft - b.status.daysLeft,
-  );
+  const db = getDb();
+  const trackers = new Map<number, StoredTracker>();
+  for (const t of db.select().from(issuerTrackers).all()) {
+    if (t.creditId != null && (trackers.get(t.creditId)?.seenAt ?? "") < t.seenAt) trackers.set(t.creditId, t);
+  }
 
-  const unused = rows.reduce((sum, r) => sum + r.status.remainingCents, 0);
-  const expiringSoon = rows.filter((r) => r.status.daysLeft <= 14).reduce((sum, r) => sum + r.status.remainingCents, 0);
+  const rows = (await loadCreditStatuses(db, today))
+    .map((row) => {
+      const tracker = trackers.get(row.credit.id);
+      const issuerWins = tracker != null && preferIssuer(tracker, today, row.status.start, row.status.matches.map((m) => m.date));
+      const usedCents = issuerWins ? Math.min(tracker.usedCents, row.credit.amountCents) : row.status.usedCents;
+      return { ...row, tracker, issuerWins, usedCents, remainingCents: row.credit.amountCents - usedCents };
+    })
+    .sort((a, b) => Number(a.remainingCents === 0) - Number(b.remainingCents === 0) || a.status.daysLeft - b.status.daysLeft);
+
+  const unused = rows.reduce((sum, r) => sum + r.remainingCents, 0);
+  const expiringSoon = rows.filter((r) => r.status.daysLeft <= 14).reduce((sum, r) => sum + r.remainingCents, 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -35,21 +51,21 @@ async function CreditList() {
         Unused this period: <strong>{dollars(unused)}</strong> · Expiring in 14 days or less: <strong>{dollars(expiringSoon)}</strong>
       </p>
       <ul className="flex flex-col divide-y rounded-lg border">
-        {rows.map(({ card, credit, status, manualCents, needsAnniversaryMonth }) => {
-          const done = status.remainingCents === 0;
+        {rows.map(({ card, credit, status, manualCents, needsAnniversaryMonth, tracker, issuerWins, usedCents, remainingCents }) => {
+          const done = remainingCents === 0;
           return (
             <li key={credit.id} className="flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-medium">{credit.name}</span>
                 <span className="text-sm text-muted-foreground">{card.name}</span>
                 <span className="ml-auto text-sm">
-                  {dollars(status.usedCents)} / {dollars(credit.amountCents)}
+                  {dollars(usedCents)} / {dollars(credit.amountCents)}
                 </span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                 <div
                   className={done ? "h-full bg-emerald-600" : "h-full bg-primary"}
-                  style={{ width: `${(status.usedCents / credit.amountCents) * 100}%` }}
+                  style={{ width: `${(usedCents / credit.amountCents) * 100}%` }}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -58,6 +74,12 @@ async function CreditList() {
                 </span>
                 {credit.detection === "statement_credit" && <span>Auto: {status.matches.length} statement credit{status.matches.length === 1 ? "" : "s"}</span>}
                 {credit.detection === "merchant_spend" && <span>Auto: {status.matches.length} matching purchases</span>}
+                {tracker && (
+                  <span className={issuerWins ? "font-medium text-foreground" : undefined}>
+                    {issuerLabel[tracker.issuer]} tracker: {dollars(tracker.usedCents)} / {dollars(tracker.totalCents)} · read {shortDate.format(new Date(tracker.seenAt))} · app: {dollars(status.usedCents)}
+                    {!issuerWins && " (tracker is from an earlier period or not after the last matched transaction)"}
+                  </span>
+                )}
                 {credit.notes && <span>{credit.notes}</span>}
                 {credit.endsOn && <span>Benefit ends {credit.endsOn}</span>}
                 {needsAnniversaryMonth && <span className="text-destructive">Set the card&apos;s anniversary month for the correct reset date</span>}

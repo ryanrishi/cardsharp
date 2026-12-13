@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "cardsharp trackers",
+  "version": "0.1.0",
+  "description": "Reads the Amex and Chase credit trackers on pages you have open and sends them to cardsharp.",
+  "permissions": ["storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "cardsharp trackers" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://global.americanexpress.com/*", "https://secure.chase.com/web/auth/dashboard*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["extract.js"],
+      "matches": ["https://global.americanexpress.com/*", "https://secure.chase.com/*"]
+    }
+  ]
+}
